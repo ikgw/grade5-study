@@ -203,6 +203,81 @@ function loadHanzi() {
     document.head.append(script);
   }).catch(error => { hanziLibrary = null; throw error; });
 }
+function sampleGlyph(paths) {
+  const points = paths.flat();
+  if (!points.length) return [];
+  const xs = points.map(point => point[0]), ys = points.map(point => point[1]);
+  const left = Math.min(...xs), top = Math.min(...ys);
+  const width = Math.max(...xs) - left, height = Math.max(...ys) - top;
+  const span = Math.max(width,height,1);
+  return paths.map(path => {
+    const normalized = path.map(([x,y])=>[(x-left-width/2)/span,(y-top-height/2)/span]);
+    const samples = [normalized[0]];
+    for (let i=1; i<normalized.length; i++) {
+      const [x,y] = normalized[i-1], [nextX,nextY] = normalized[i];
+      const steps = Math.ceil(Math.hypot(nextX-x,nextY-y)/0.035);
+      for (let step=1; step<=steps; step++) {
+        samples.push([x+(nextX-x)*step/steps,y+(nextY-y)*step/steps]);
+      }
+    }
+    return samples;
+  });
+}
+
+function matchesGlyph(paths, reference) {
+  if (!paths.length) return false;
+  const typed = sampleGlyph(paths).flat();
+  const target = reference.flat();
+  const near = ([x,y], points)=>points.some(([otherX,otherY])=>
+    (x-otherX)**2+(y-otherY)**2 < 0.085**2);
+  const coverage = (points, comparison)=>points.filter(point=>near(point,comparison)).length / points.length;
+  return coverage(typed,target) >= 0.9 && coverage(target,typed) >= 0.91 &&
+    reference.every(stroke=>coverage(stroke,typed) >= 0.72);
+}
+
+function createInkGrid(grid,onChange) {
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = 144;
+  canvas.style.cssText = 'touch-action:none;user-select:none;width:112px;height:112px;border:1px solid #287961;border-radius:6px;background:linear-gradient(90deg,transparent 49%,#e1eee8 50%,transparent 51%),linear-gradient(transparent 49%,#e1eee8 50%,transparent 51%),white';
+  grid.append(canvas);
+  const context = canvas.getContext('2d');
+  context.strokeStyle = context.fillStyle = '#163d32';
+  context.lineWidth = 4;
+  context.lineCap = 'round';
+  const paths = [];
+  let activePointer = null;
+  function point(event) {
+    const rect = canvas.getBoundingClientRect();
+    return [(event.clientX-rect.left)*canvas.width/rect.width,(event.clientY-rect.top)*canvas.height/rect.height];
+  }
+  canvas.onpointerdown = event => {
+    if (activePointer !== null || paths.length >= 80 || event.button !== 0) return;
+    activePointer = event.pointerId;
+    canvas.setPointerCapture(event.pointerId);
+    const first = point(event);
+    paths.push([first]);
+    context.beginPath();
+    context.arc(...first,2,0,2*Math.PI);
+    context.fill();
+    onChange();
+  };
+  canvas.onpointermove = event => {
+    if (event.pointerId !== activePointer) return;
+    const path = paths.at(-1);
+    if (path.length >= 300) return;
+    const next = point(event);
+    context.beginPath();
+    context.moveTo(...path.at(-1));
+    context.lineTo(...next);
+    context.stroke();
+    path.push(next);
+  };
+  canvas.onpointerup = canvas.onpointercancel = canvas.onlostpointercapture = event => {
+    if (event.pointerId === activePointer) activePointer = null;
+  };
+  return paths;
+}
+
 function bindHanzi(q,fields) {
   document.querySelectorAll('[data-han-blank]').forEach(row => {
     const index = Number(row.dataset.hanBlank);
@@ -210,50 +285,67 @@ function bindHanzi(q,fields) {
     const grid = row.querySelector('.han-grid');
     const status = row.querySelector('[role=status]');
     const input = fields[index];
+    const check = document.createElement('button');
+    check.type = 'button';
+    check.dataset.checkGlyph = '';
+    check.textContent = '检查字形';
+    check.hidden = true;
+    grid.after(check);
+    function update(value) {
+      input.value = value;
+      input.dispatchEvent(new Event('input'));
+    }
     button.onclick = async () => {
       button.disabled = true;
-      grid.replaceChildren();
-      status.textContent = '正在加载笔画…';
+      status.textContent = '正在加载字形…';
       try {
         const HanziWriter = await loadHanzi();
-        if (!row.isConnected) return;
         const chars = Array.from(q.key[index]);
-        const completed = new Set();
-        function update(value) {
-          input.value = value;
-          input.dispatchEvent(new Event('input'));
-        }
+        const reference = await Promise.all(chars.map(async character=>{
+          const data = await HanziWriter.loadCharacterData(character);
+          return sampleGlyph(data.medians.map(stroke=>stroke.map(([x,y])=>[x,-y])));
+        }));
+        if (!row.isConnected) return;
+        grid.replaceChildren();
         update('');
-        chars.forEach((character, position) => {
-          const cell = document.createElement('div');
-          cell.style.cssText = 'touch-action:none;user-select:none;width:112px;height:112px;border:1px solid #287961;border-radius:6px;background:linear-gradient(90deg,transparent 49%,#e1eee8 50%,transparent 51%),linear-gradient(transparent 49%,#e1eee8 50%,transparent 51%),white';
-          cell.setAttribute('aria-label','手写第 '+(position+1)+' 个字');
-          grid.append(cell);
-          const writer = HanziWriter.create(cell,character,{
-            width:112,height:112,padding:10,showCharacter:false,showOutline:false,
-            onLoadCharDataError:()=>{ if(grid.contains(cell)) status.textContent = '笔画加载失败，请点“重写”再试。'; }
+        const paths = chars.map((_,position)=>{
+          const slot = document.createElement('div');
+          grid.append(slot);
+          const create = ()=>createInkGrid(slot,()=>{
+            update('未检查');
+            check.disabled = false;
+            status.textContent = '写完后点“检查字形”。';
           });
-          writer.quiz({
-            showHintAfterMisses:false,
-            onCorrectStroke:()=>{update('未写完'); status.textContent='这笔正确，继续写。';},
-            onMistake:({strokeNum})=>{
-              update('未写完');
-              status.textContent='第 '+(position+1)+' 个字的第 '+(strokeNum+1)+' 笔未通过，请重写这笔。';
-            },
-            onComplete:()=>{
-              completed.add(position);
-              const done = completed.size === chars.length;
-              update(done ? q.key[index] : '未写完');
-              status.textContent = done ? '✓ 这一空笔画全部通过' : '已写完 '+completed.size+' / '+chars.length+' 个字。';
-            }
-          });
+          const item = { ink:create() };
+          slot.firstChild.setAttribute('aria-label','手写第 '+(position+1)+' 个字');
+          const erase = document.createElement('button');
+          erase.type = 'button';
+          erase.textContent = '重写第 '+(position+1)+' 字';
+          slot.append(erase);
+          erase.onclick = ()=>{
+            slot.firstChild.remove();
+            item.ink = create();
+            slot.insertBefore(slot.lastChild,erase);
+            slot.firstChild.setAttribute('aria-label','手写第 '+(position+1)+' 个字');
+            update(paths.some(box=>box.ink.length)?'未检查':'');
+            status.textContent = '写完后点“检查字形”。';
+          };
+          return item;
         });
-        button.textContent='重写';
-        status.textContent='每格写一个字，请按笔顺落笔。';
+        check.hidden = false;
+        check.disabled = false;
+        check.onclick = ()=>{
+          const missed = paths.flatMap((box,i)=>matchesGlyph(box.ink,reference[i])?[]:[i+1]);
+          const done = missed.length === 0;
+          update(done ? q.key[index] : paths.some(box=>box.ink.length)?'字形未通过':'');
+          status.textContent = done ? '✓ 字形通过，可以提交。' : '请检查第 '+missed.join('、')+' 个字。';
+        };
+        button.textContent = '全部重写';
+        status.textContent = '每格写一个字，写完后检查字形。';
       } catch {
-        status.textContent='手写组件加载失败，请重试。';
+        status.textContent = '字形数据加载失败，请重试。';
       } finally {
-        button.disabled=false;
+        button.disabled = false;
       }
     };
   });
@@ -264,7 +356,7 @@ function fillFields(q, value, reviewed) {
   function field(i) {
     if (isHanBlank(q,i)) {
       const active = !reviewed && !correct[i];
-      const value = active && parts[i] === '未写完' ? '' : parts[i];
+      const value = active && !completed ? '' : parts[i];
       return '<div class="fill-row"><strong>'+escapeHtml(q.fields[i])+'</strong>'+
         '<input class="fill-input" type="hidden" value="'+escapeHtml(value)+'">'+
         (active ? '<div data-han-blank="'+i+'"><button type="button">开始手写</button>'+
@@ -519,6 +611,7 @@ function render() {
     });
   }
   if(byId('submit')) byId('submit').onclick=()=>{
+    if (!shown) document.querySelectorAll('[data-check-glyph]:not([hidden])').forEach(button=>button.click());
     if (shown) {
       shown = false;
       save(q.id,{draft:q.fields ? JSON.stringify(mastered(q)) : ''});
