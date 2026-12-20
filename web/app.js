@@ -191,9 +191,88 @@ function listeningFields(q, value, reviewed) {
     }).join('')+'</select></label>'+fieldStatus(selected[i],correct[i],reviewed)+'</div>'
   ).join('')+'</div><p class="meta" id="listenStatus" role="status"></p>';
 }
+
+const isHanBlank = (q,i) => q.subject === '语文' && /^[\u3400-\u9fff]+$/.test(q.key[i]);
+let hanziLibrary;
+function loadHanzi() {
+  return hanziLibrary ||= new Promise((resolve,reject) => {
+    const script = document.createElement('script');
+    script.src = 'https://cdn.jsdelivr.net/npm/hanzi-writer@3.5.0/dist/hanzi-writer.min.js';
+    script.onload = () => window.HanziWriter ? resolve(window.HanziWriter) : reject();
+    script.onerror = reject;
+    document.head.append(script);
+  }).catch(error => { hanziLibrary = null; throw error; });
+}
+function bindHanzi(q,fields) {
+  document.querySelectorAll('[data-han-blank]').forEach(row => {
+    const index = Number(row.dataset.hanBlank);
+    const button = row.querySelector('button');
+    const grid = row.querySelector('.han-grid');
+    const status = row.querySelector('[role=status]');
+    const input = fields[index];
+    button.onclick = async () => {
+      button.disabled = true;
+      grid.replaceChildren();
+      status.textContent = '正在加载笔画…';
+      try {
+        const HanziWriter = await loadHanzi();
+        if (!row.isConnected) return;
+        const chars = Array.from(q.key[index]);
+        const completed = new Set();
+        function update(value) {
+          input.value = value;
+          input.dispatchEvent(new Event('input'));
+        }
+        update('');
+        chars.forEach((character, position) => {
+          const cell = document.createElement('div');
+          cell.style.cssText = 'touch-action:none;user-select:none;width:112px;height:112px;border:1px solid #287961;border-radius:6px;background:linear-gradient(90deg,transparent 49%,#e1eee8 50%,transparent 51%),linear-gradient(transparent 49%,#e1eee8 50%,transparent 51%),white';
+          cell.setAttribute('aria-label','手写第 '+(position+1)+' 个字');
+          grid.append(cell);
+          const writer = HanziWriter.create(cell,character,{
+            width:112,height:112,padding:10,showCharacter:false,showOutline:false,
+            onLoadCharDataError:()=>{ if(grid.contains(cell)) status.textContent = '笔画加载失败，请点“重写”再试。'; }
+          });
+          writer.quiz({
+            showHintAfterMisses:false,
+            onCorrectStroke:()=>{update('未写完'); status.textContent='这笔正确，继续写。';},
+            onMistake:({strokeNum})=>{
+              update('未写完');
+              status.textContent='第 '+(position+1)+' 个字的第 '+(strokeNum+1)+' 笔未通过，请重写这笔。';
+            },
+            onComplete:()=>{
+              completed.add(position);
+              const done = completed.size === chars.length;
+              update(done ? q.key[index] : '未写完');
+              status.textContent = done ? '✓ 这一空笔画全部通过' : '已写完 '+completed.size+' / '+chars.length+' 个字。';
+            }
+          });
+        });
+        button.textContent='重写';
+        status.textContent='每格写一个字，请按笔顺落笔。';
+      } catch {
+        status.textContent='手写组件加载失败，请重试。';
+      } finally {
+        button.disabled=false;
+      }
+    };
+  });
+}
+
 function fillFields(q, value, reviewed) {
   const parts = withMastered(q,value), correct = mastered(q);
   function field(i) {
+    if (isHanBlank(q,i)) {
+      const active = !reviewed && !correct[i];
+      const value = active && parts[i] === '未写完' ? '' : parts[i];
+      return '<div class="fill-row"><strong>'+escapeHtml(q.fields[i])+'</strong>'+
+        '<input class="fill-input" type="hidden" value="'+escapeHtml(value)+'">'+
+        (active ? '<div data-han-blank="'+i+'"><button type="button">开始手写</button>'+
+          '<div class="han-grid" style="display:flex;flex-wrap:wrap;gap:8px;margin-top:8px"></div>'+
+          '<small role="status">'+(value?'已写完，可以提交或重写。':'')+'</small></div>' :
+          (value ? '<small>'+escapeHtml(value)+'</small>' : ''))+
+        fieldStatus(value,correct[i],reviewed)+'</div>';
+    }
     return '<label class="fill-row"><span>'+escapeHtml(q.fields[i])+'</span><input class="fill-input" '+
       'type="text" autocomplete="off" spellcheck="false" autocapitalize="off" value="'+
       escapeHtml(parts[i])+'"'+(reviewed||correct[i]?' readonly':'')+'>'+fieldStatus(parts[i],correct[i],reviewed)+'</label>';
@@ -202,7 +281,7 @@ function fillFields(q, value, reviewed) {
     '<fieldset class="question-step"><legend>第 '+(i+1)+' 小题</legend><p>'+escapeHtml(step.prompt)+'</p>'+
     (step.hint?'<p class="meta">'+escapeHtml(step.hint)+'</p>':'')+
     step.fields.map(field).join('')+'</fieldset>').join('') : q.fields.map((_,i)=>field(i)).join('');
-  return '<p class="meta">每空单独填写。用手写时，点空格并切换到平板的手写键盘。</p>'+
+  return '<p class="meta">每空单独作答。汉字空格点“开始手写”，用手指或 Apple Pencil 直接写。</p>'+
     '<div class="fill-grid">'+content+'</div>';
 }
 
@@ -421,6 +500,7 @@ function render() {
     save(q.id,{[draftKey]:JSON.stringify(values)});
     if(locked) byId('numbers').children[index].classList.toggle('pending',values.some(value=>value.trim()));
   });
+  bindHanzi(q,fields);
   if(byId('draft')) byId('draft').oninput=e=>{save(q.id,{[draftKey]:e.target.value}); if(locked) byId('numbers').children[index].classList.toggle('pending',Boolean(e.target.value.trim()));};
   byId('prev').onclick=()=>move(-1); byId('next').onclick=()=>move(1);
   function move(delta) { if(list[index+delta]){selected=list[index+delta].id;shown=false;render();} }
