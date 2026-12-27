@@ -354,9 +354,19 @@ function bindHanzi(q,fields) {
 function fillFields(q, value, reviewed) {
   const parts = withMastered(q,value), correct = mastered(q);
   function field(i) {
+    if (q.subject === '数学' && ['<','=','>'].includes(q.key[i])) {
+      const selected = normalize(parts[i]);
+      const options = [['>','大于'],['<','小于'],['=','等于']].map(([symbol,label])=>
+        '<option value="'+escapeHtml(symbol)+'"'+(selected===symbol?' selected':'')+'>'+
+        label+'（'+escapeHtml(symbol)+'）</option>').join('');
+      return '<label class="fill-row"><span>'+escapeHtml(q.fields[i])+'</span>'+
+        '<select class="fill-input"'+(reviewed||correct[i]?' disabled':'')+'>'+
+        '<option value="">请选择比较符号</option>'+options+'</select>'+
+        fieldStatus(parts[i],correct[i],reviewed)+'</label>';
+    }
     if (isHanBlank(q,i)) {
       const active = !reviewed && !correct[i];
-      const value = active && !completed ? '' : parts[i];
+      const value = active && !matchesKey(q,parts[i],q.key[i]) ? '' : parts[i];
       return '<div class="fill-row"><strong>'+escapeHtml(q.fields[i])+'</strong>'+
         '<input class="fill-input" type="hidden" value="'+escapeHtml(value)+'">'+
         (active ? '<div data-han-blank="'+i+'"><button type="button">开始手写</button>'+
