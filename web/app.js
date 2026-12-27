@@ -354,14 +354,16 @@ function bindHanzi(q,fields) {
 function fillFields(q, value, reviewed) {
   const parts = withMastered(q,value), correct = mastered(q);
   function field(i) {
-    if (q.subject === '数学' && ['<','=','>'].includes(q.key[i])) {
+    const comparisons = [['>','大于'],['<','小于'],['=','等于']];
+    const choices = q.fieldOptions?.[i] || (q.subject === '数学' && ['<','=','>'].includes(q.key[i]) ? comparisons : null);
+    if (choices) {
       const selected = normalize(parts[i]);
-      const options = [['>','大于'],['<','小于'],['=','等于']].map(([symbol,label])=>
+      const options = choices.map(([symbol,label])=>
         '<option value="'+escapeHtml(symbol)+'"'+(selected===symbol?' selected':'')+'>'+
-        label+'（'+escapeHtml(symbol)+'）</option>').join('');
+        escapeHtml(label)+'（'+escapeHtml(symbol)+'）</option>').join('');
       return '<label class="fill-row"><span>'+escapeHtml(q.fields[i])+'</span>'+
         '<select class="fill-input"'+(reviewed||correct[i]?' disabled':'')+'>'+
-        '<option value="">请选择比较符号</option>'+options+'</select>'+
+        '<option value="">请选择答案</option>'+options+'</select>'+
         fieldStatus(parts[i],correct[i],reviewed)+'</label>';
     }
     if (isHanBlank(q,i)) {
