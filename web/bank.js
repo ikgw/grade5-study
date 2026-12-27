@@ -3128,6 +3128,74 @@ const bank = [
     "answer": "18.5×(10+7)=185+129.5=314.5。0.216×(100+20)=21.6+4.32=25.92。"
   },
   {
+    "id": "数66",
+    "subject": "数学",
+    "category": "小数除法",
+    "source": "第16周数学练习 一",
+    "status": "错漏订正",
+    "question": "直接写得数。",
+    "fields": [
+      "3.7÷0.01＝"
+    ],
+    "key": [
+      "370"
+    ],
+    "answer": "除以 0.01，相当于乘 100。"
+  },
+  {
+    "id": "数67",
+    "subject": "数学",
+    "category": "面积单位",
+    "source": "第16周数学练习 二1",
+    "status": "错漏订正",
+    "question": "给一个镇的占地面积选合适的单位。",
+    "fields": [
+      "A. 平方米　B. 公顷　C. 平方千米（填字母）"
+    ],
+    "key": [
+      "C"
+    ],
+    "answer": "镇的占地范围较大，通常用平方千米表示。"
+  },
+  {
+    "id": "数68",
+    "subject": "数学",
+    "category": "竖式",
+    "source": "第16周数学练习 四",
+    "status": "错漏订正",
+    "question": "每小题单独计算，只填数值。",
+    "fields": [
+      "0.756÷18",
+      "26.52÷1.6",
+      "5.63÷6.1（保留两位小数）",
+      "18.9÷0.54"
+    ],
+    "key": [
+      "0.042",
+      "16.575",
+      "0.92",
+      "35"
+    ],
+    "answer": "除数有小数时，把除数和被除数的小数点向右移动相同位数。5.63÷6.1≈0.92295，保留两位小数得 0.92。"
+  },
+  {
+    "id": "数69",
+    "subject": "数学",
+    "category": "简便计算",
+    "source": "第16周数学练习 五2",
+    "status": "错漏订正",
+    "question": "计算 0.25×3.2÷1.25。",
+    "fields": [
+      "先算 0.25×3.2",
+      "再除以 1.25"
+    ],
+    "key": [
+      "0.8",
+      "0.64"
+    ],
+    "answer": "乘除同级，按从左到右计算。0.8÷1.25=0.64。"
+  },
+  {
     "id": "英01",
     "subject": "英语",
     "category": "词汇与固定搭配",
@@ -3888,5 +3956,58 @@ const bank = [
       "B",
       "A"
     ]
+  },
+  {
+    "id": "英33",
+    "subject": "英语",
+    "category": "词句填空",
+    "source": "Unit 4 Healthy habits p.43 三4",
+    "status": "错漏订正",
+    "question": "补全对话，每空写一个单词。",
+    "fields": [
+      "I can't see very clearly after working. — You need to ___ your eyes."
+    ],
+    "key": [
+      "rest"
+    ],
+    "answer": "rest your eyes 是“让眼睛休息一下”。"
+  },
+  {
+    "id": "英34",
+    "subject": "英语",
+    "category": "词句填空",
+    "source": "五年级英语知识竞赛 八",
+    "status": "错漏订正",
+    "question": "按提示补全句子，每空写一个单词。",
+    "fields": [
+      "What do you do in PE class? — We ___ and run.（跳）",
+      "How many ___ do you have on Wednesdays? — I have six.（课）",
+      "What do you do after school? — I usually help my ___ at home.（父母）"
+    ],
+    "key": [
+      "jump",
+      "classes",
+      "parents"
+    ],
+    "answer": "how many 后接可数名词复数。class 的复数是 classes。"
+  },
+  {
+    "id": "英35",
+    "subject": "英语",
+    "category": "写作订正",
+    "source": "五年级英语知识竞赛 十",
+    "status": "错漏订正",
+    "question": "补齐介绍朋友的句子，每空写一个单词。",
+    "fields": [
+      "He ___ good at jumping rope.（be 动词）",
+      "He often ___ me with my homework.（帮助）",
+      "He often helps me ___ my homework.（介词）"
+    ],
+    "key": [
+      "is",
+      "helps",
+      "with"
+    ],
+    "answer": "He 后用 is。一般现在时中，he 作主语时 help 变成 helps。help someone with something 表示帮助某人做某事。"
   }
 ];
